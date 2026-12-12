@@ -16,12 +16,25 @@
 #######
 #######  Usage:
 #######    ./run_dpxx_scream_DYCOMSrf02_sedps.csh <res> <nd> <sed> <ps>
-#######      res : 40km 20km 10km 5km 2p5km 1p25km 625m 312m 156m
+#######      res : 100km (SCM mode only) 40km 20km 10km 5km 2p5km 1p25km 625m 312m 156m
 #######      nd  : 20 50 100 200 500 1000 (target in-cloud droplet number, #/cm3)
 #######      sed : 0p5 1 2         (p3 cloud_sedimentation_factor)
 #######      ps  : on off          (precip suppression: off sets the KK2000
 #######                             Nd exponent to 0, prefactor matched at 63/cm3)
 #######  e.g.  ./run_dpxx_scream_DYCOMSrf02_sedps.csh 2p5km 100 2 off
+#######
+#######  SCM mode (setenv SEDPS_SCM 1): the "EAMxx single-column model".
+#######    EAMxx has no SCM of its own (only DP; planar SL transport needs
+#######    ne_x >= 5), so we run the DP model on the smallest legal grid,
+#######    5x5 elements = 10x10 physics columns, with the initial T_mid
+#######    perturbation switched off (perturbation_limit = 0).  Time step and
+#######    physics are those of the DP case of the same <res>; the domain is
+#######    5 elements across at that element size.  Use it at coarse spacing
+#######    (res 100km): there the columns stay identical to within round-off.
+#######    At <= 5 km round-off differences grow into resolved circulations
+#######    (LWP spread 84 g/m2 after 6 h at 1.25 km), i.e. a small-domain DP
+#######    run, not an SCM.  Cases are named scm_<res>_... and go to
+#######    $PSCRATCH/dp_screamxx_sedps_scm.
 #######
 #######  IMPORTANT:
 #######    - needs E3SM with p3 cloud_sedimentation_factor and the aerocom(..)
@@ -60,7 +73,15 @@
 #######  of the scmlib repo to get you started.
 
   # Set the name of your case here
-  setenv casename sedps_${res}_nd${nd}_sed${sed}_ps${ps}${t3dsfx}
+  set scm = 0
+  if ($?SEDPS_SCM) then
+    set scm = $SEDPS_SCM
+  endif
+  if ($scm == 1) then
+    setenv casename scm_${res}_nd${nd}_sed${sed}_ps${ps}${t3dsfx}
+  else
+    setenv casename sedps_${res}_nd${nd}_sed${sed}_ps${ps}${t3dsfx}
+  endif
 
   # Set the case directory here
   # Run length in hours (setenv SEDPS_HOURS 12 for the 12 h set); runs other
@@ -74,6 +95,9 @@
     setenv casedirectory $PSCRATCH/dp_screamxx_sedps
   else
     setenv casedirectory $PSCRATCH/dp_screamxx_sedps_${run_hours}h
+  endif
+  if ($scm == 1) then
+    setenv casedirectory ${casedirectory}_scm
   endif
   if ($?SEDPS_CASEDIR) then
     setenv casedirectory $SEDPS_CASEDIR
@@ -133,6 +157,11 @@
   #              ~2 s of dynamics step per km of dx) and nu_top reduced in
   #              proportion to dx (1111 m2/s at ~800 m).
   switch ($res)
+    case 100km:
+      # GCM-like spacing (about ne30), for the SCM mode only (see header)
+      set num_ne_x = 5;   set domain = 1500000; set model_dtime = 100; set dyn_ratio = 12; set nu_top_dyn = 3.0e5
+      set num_procs = 4;   set walltime = '00:30:00'; setenv debug_queue true
+      breaksw
     case 40km:
       set num_ne_x = 5;   set domain = 600000; set model_dtime = 100; set dyn_ratio = 12; set nu_top_dyn = 1.2e5
       set num_procs = 4;   set walltime = '00:30:00'; setenv debug_queue true
@@ -172,6 +201,13 @@
     default:
       echo "Unknown res '$res'"; exit 1
   endsw
+  # SCM mode: smallest legal planar grid (5 x 5 elements, 10 x 10 physics
+  #  columns) with the element size, hence dx, of the DP case
+  if ($scm == 1) then
+    set domain = `echo $domain $num_ne_x | awk '{printf "%d", $1/$2*5}'`
+    set num_ne_x = 5
+    set num_procs = 4; set walltime = '00:30:00'; setenv debug_queue true
+  endif
   if ($?SEDPS_NPROCS) then
     set num_procs = $SEDPS_NPROCS
   endif
@@ -366,6 +402,10 @@
   ./atmchange iop_nudge_tq_low=650
   ./atmchange iop_nudge_tq_high=0
   ./atmchange iop_nudge_tscale=3600
+  # SCM mode: no initial perturbation, so all columns stay identical
+  if ($scm == 1) then
+    ./atmchange perturbation_limit=0.0
+  endif
 
 # Set default physics process ordering (NOTE: if you add/remove a process or change ordering,
 # all DPxx runs NEED to have "iop_forcing" process in the list somewhere).

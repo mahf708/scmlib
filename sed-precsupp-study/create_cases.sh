@@ -4,6 +4,7 @@
 #
 #   SEDPS_EXEROOT=<case>/build ./create_cases.sh [res ...]
 #   SEDPS_HOURS=12 ...                 (12 h runs, in $PSCRATCH/dp_screamxx_sedps_12h)
+#   SEDPS_SCM=1 ...                    (EAMxx SCM mode, in $PSCRATCH/dp_screamxx_sedps_scm)
 #   SEDPS_ND="500 1000" SEDPS_LIST_SUFFIX=_hiNd ...   (other Nd levels, separate lists)
 #
 # Writes one case-list file per resolution to $SEDPS_ROOT/lists/, for
@@ -17,6 +18,7 @@ else
 fi
 : "${SEDPS_EXEROOT:?set SEDPS_EXEROOT to a finished build}"
 export SEDPS_EXEROOT
+[[ ${SEDPS_SCM:-0} == 1 ]] && ROOT=${ROOT}_scm prefix=scm || prefix=sedps
 mkdir -p "$ROOT/logs" "$ROOT/lists"
 
 res_list=("${@:-40km 20km 10km 5km 2p5km 1p25km}")
@@ -30,7 +32,7 @@ for res in "${res_list[@]}"; do
     for nd in ${SEDPS_ND:-20 50 100 200}; do
         for sed in 0p5 1 2; do
             for ps in on off; do
-                case=sedps_${res}_nd${nd}_sed${sed}_ps${ps}$([[ ${SEDPS_TURB3D:-off} == on ]] && echo _t3don)
+                case=${prefix}_${res}_nd${nd}_sed${sed}_ps${ps}$([[ ${SEDPS_TURB3D:-off} == on ]] && echo _t3don)
                 echo "$case" >> "$lst"
                 if [[ -d $ROOT/$case/case_scripts ]]; then continue; fi
                 while (( $(jobs -rp | wc -l) >= par )); do sleep 3; done
