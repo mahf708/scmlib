@@ -45,6 +45,7 @@
 #######                     moments, domain mean, 15 min; 3D fields hourly)
 #######                     and drop the 2-hourly aci3d stream
 #######    SEDPS_NO_RESTART 1: write no restart files (REST_OPTION=never)
+#######    SEDPS_IOP_FILE   full path of an alternative IOP forcing file (e.g. modified humidity)
 #######
 #######  IMPORTANT:
 #######    - needs E3SM with p3 cloud_sedimentation_factor and the aerocom(..)
@@ -400,7 +401,11 @@
   ./atmchange cubed_sphere_map=2
   ./atmchange target_latitude=$lat
   ./atmchange target_longitude=$lon
-  ./atmchange iop_file=$input_data_dir/$iop_path/$iop_file
+  if ($?SEDPS_IOP_FILE) then
+    ./atmchange iop_file=$SEDPS_IOP_FILE
+  else
+    ./atmchange iop_file=$input_data_dir/$iop_path/$iop_file
+  endif
   ./atmchange nu=0.216784
   ./atmchange nu_top=$nu_top_dyn
   ./atmchange se_ftype=2
