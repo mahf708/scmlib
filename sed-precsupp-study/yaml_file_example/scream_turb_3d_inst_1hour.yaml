@@ -1,0 +1,24 @@
+%YAML 1.1
+---
+# 3D snapshots for resolved fluxes and mesoscale composites (PPE)
+averaging_type: instant
+max_snapshots_per_file: 100000
+filename_prefix: ${CASE}.turb3d
+fields:
+  physics_pg2:
+    field_names:
+      - omega
+      - U
+      - V
+      - T_mid
+      - qv
+      - qc
+      - qr
+      - tke
+      - sgs_buoy_flux
+      - w_variance
+      - nc
+      - cldfrac_liq
+output_control:
+  frequency: 1
+  frequency_units: nhours

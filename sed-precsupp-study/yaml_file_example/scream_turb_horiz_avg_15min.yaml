@@ -1,0 +1,26 @@
+%YAML 1.1
+---
+# SHOC sub-grid turbulence statistics, domain mean, 15 min averages (PPE)
+averaging_type: average
+max_snapshots_per_file: 100000
+filename_prefix: ${CASE}.turb_horiz_avg
+fields:
+  physics_pg2:
+    field_names:
+      - w_variance_horiz_avg := w_variance.mean('col')
+      - w3_horiz_avg := w3.mean('col')
+      - thl_sec_horiz_avg := thl_sec.mean('col')
+      - qw_sec_horiz_avg := qw_sec.mean('col')
+      - wthl_sec_horiz_avg := wthl_sec.mean('col')
+      - wqw_sec_horiz_avg := wqw_sec.mean('col')
+      - sgs_buoy_flux_horiz_avg := sgs_buoy_flux.mean('col')
+      - tke_horiz_avg := tke.mean('col')
+      - shoc_mix_horiz_avg := shoc_mix.mean('col')
+      - isotropy_horiz_avg := isotropy.mean('col')
+      - brunt_horiz_avg := brunt.mean('col')
+      - eddy_diff_heat_horiz_avg := eddy_diff_heat.mean('col')
+      - shoc_cond_horiz_avg := shoc_cond.mean('col')
+      - shoc_evap_horiz_avg := shoc_evap.mean('col')
+output_control:
+  frequency: 15
+  frequency_units: nmins

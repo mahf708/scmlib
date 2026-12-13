@@ -36,6 +36,16 @@
 #######    run, not an SCM.  Cases are named scm_<res>_... and go to
 #######    $PSCRATCH/dp_screamxx_sedps_scm.
 #######
+#######  PPE hooks (all optional, environment variables):
+#######    SEDPS_CASENAME   case name instead of the generated one
+#######    SEDPS_CASEDIR    parent directory of the case
+#######    SEDPS_ATMCHANGES space-separated key=value list applied with
+#######                     atmchange after all other settings
+#######    SEDPS_TURB_YAML  1: add the turbulence streams (SHOC second
+#######                     moments, domain mean, 15 min; 3D fields hourly)
+#######                     and drop the 2-hourly aci3d stream
+#######    SEDPS_NO_RESTART 1: write no restart files (REST_OPTION=never)
+#######
 #######  IMPORTANT:
 #######    - needs E3SM with p3 cloud_sedimentation_factor and the aerocom(..)
 #######      expression (branch mahf708/eamxx/p3-cloud-sed-factor, on top of
@@ -77,7 +87,9 @@
   if ($?SEDPS_SCM) then
     set scm = $SEDPS_SCM
   endif
-  if ($scm == 1) then
+  if ($?SEDPS_CASENAME) then
+    setenv casename $SEDPS_CASENAME
+  else if ($scm == 1) then
     setenv casename scm_${res}_nd${nd}_sed${sed}_ps${ps}${t3dsfx}
   else
     setenv casename sedps_${res}_nd${nd}_sed${sed}_ps${ps}${t3dsfx}
@@ -486,16 +498,32 @@
  # Note that you can have as many output streams (yaml files) as you want!
 cp ${yamlpath}/scream_horiz_avg_output_15min.yaml .
 cp ${yamlpath}/scream_aci_2d_inst_15min.yaml .
-cp ${yamlpath}/scream_aci_3d_inst_2hour.yaml .
 ./atmchange output_yaml_files="./scream_horiz_avg_output_15min.yaml"
 ./atmchange output_yaml_files+="./scream_aci_2d_inst_15min.yaml"
-./atmchange output_yaml_files+="./scream_aci_3d_inst_2hour.yaml"
+# the PPE (SEDPS_TURB_YAML) writes hourly 3D fields instead of the 2-hourly aci3d stream
+if (! $?SEDPS_TURB_YAML) then
+  cp ${yamlpath}/scream_aci_3d_inst_2hour.yaml .
+  ./atmchange output_yaml_files+="./scream_aci_3d_inst_2hour.yaml"
+endif
 cp ${yamlpath}/scream_aerocom_15min.yaml .
 ./atmchange output_yaml_files+="./scream_aerocom_15min.yaml"
 # the 3D-turbulence fields only exist when do_3d_turbulence=true
+if ($?SEDPS_TURB_YAML) then
+  cp ${yamlpath}/scream_turb_horiz_avg_15min.yaml .
+  cp ${yamlpath}/scream_turb_3d_inst_1hour.yaml .
+  ./atmchange output_yaml_files+="./scream_turb_horiz_avg_15min.yaml"
+  ./atmchange output_yaml_files+="./scream_turb_3d_inst_1hour.yaml"
+endif
 if ($turb3d == on) then
   cp ${yamlpath}/scream_turb3d_horiz_avg_output_15min.yaml .
   ./atmchange output_yaml_files+="./scream_turb3d_horiz_avg_output_15min.yaml"
+endif
+
+# PPE parameter overrides
+if ($?SEDPS_ATMCHANGES) then
+  foreach kv ($SEDPS_ATMCHANGES)
+    ./atmchange $kv
+  end
 endif
 
 # avoid the monthly cice file from writing as this
@@ -524,6 +552,9 @@ EOF
 
 # Write restart files at the end of model simulation
   ./xmlchange PIO_TYPENAME="pnetcdf"
+  if ($?SEDPS_NO_RESTART) then
+    ./xmlchange REST_OPTION=never
+  endif
   # At >= ~4000 elements per rank the restart write of Qdp_dyn from 4 ranks
   #  per I/O task exceeds PIO's 2 GB request limit: make every rank an I/O task
   if ($res == 312m || $res == 156m) then
