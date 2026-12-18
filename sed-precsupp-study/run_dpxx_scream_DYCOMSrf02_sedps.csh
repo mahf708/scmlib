@@ -46,6 +46,7 @@
 #######                     and drop the 2-hourly aci3d stream
 #######    SEDPS_NO_RESTART 1: write no restart files (REST_OPTION=never)
 #######    SEDPS_IOP_FILE   full path of an alternative IOP forcing file (e.g. modified humidity)
+#######    SEDPS_RF01       1: run DYCOMS-II RF01 instead of RF02 (stock RF01 settings)
 #######
 #######  IMPORTANT:
 #######    - needs E3SM with p3 cloud_sedimentation_factor and the aerocom(..)
@@ -299,6 +300,14 @@
   set stop_n = $run_hours # the IOP file is constant in time over 0-12 h
   set iop_file = DYCOMSrf02_iopfile_4scam.nc #IOP file name
   set do_turnoff_swrad = true # Turn off SW calculation (if false, keep false)
+  # setenv SEDPS_RF01 1: DYCOMS-II RF01 instead, with the settings of the stock
+  #  DPxx_SCREAM_SCRIPTS/run_dpxx_scream_DYCOMSrf01.csh (no T/q nudging, its own
+  #  start date and IOP file); everything else (grid, Nd, atmchanges) is shared.
+  if ($?SEDPS_RF01) then
+    set do_iop_nudge_tq = false
+    set startdate = 1999-07-10
+    set iop_file = DYCOMSrf01_iopfile_4scam.nc
+  endif
 # End Case specific stuff here
 
   # Location of IOP file
@@ -416,9 +425,11 @@
   ./atmchange iop_coriolis=$do_iop_nudge_coriolis
   ./atmchange iop_nudge_uv=$do_iop_nudge_uv
   ./atmchange iop_nudge_tq=$do_iop_nudge_tq
-  ./atmchange iop_nudge_tq_low=650
-  ./atmchange iop_nudge_tq_high=0
-  ./atmchange iop_nudge_tscale=3600
+  if (! $?SEDPS_RF01) then
+    ./atmchange iop_nudge_tq_low=650
+    ./atmchange iop_nudge_tq_high=0
+    ./atmchange iop_nudge_tscale=3600
+  endif
   # SCM mode: no initial perturbation, so all columns stay identical
   if ($scm == 1) then
     ./atmchange perturbation_limit=0.0
